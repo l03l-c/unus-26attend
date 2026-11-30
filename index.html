@@ -88,6 +88,7 @@ h1{margin:0;font:900 clamp(1.9rem,8.2vw,3rem)/1.18 var(--f-display);letter-spaci
 .field .btn-primary:disabled{box-shadow:0 4px 0 #6A6E78}
 #btn-start{font:700 .8rem/1 var(--f-num);letter-spacing:.06em;white-space:nowrap;padding-top:2px}
 .err{margin:0;color:var(--red);font-weight:700;font-size:.9rem}
+.hint{margin:0;color:var(--ink);font-weight:700;font-size:.9rem}
 .copy{width:100%;margin:6px 0 0;padding-top:7px;border-top:1px solid rgba(13,14,18,.1);font:700 12px/1.4 var(--f-min);letter-spacing:.03em;color:rgba(13,14,18,.4);text-align:right}
 .cal-copy{margin-top:40px}
 
@@ -425,6 +426,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
         <button type="button" id="btn-start" class="btn-primary">U:NFOLDING ...</button>
       </div>
       <p class="err" id="err-name" role="alert" hidden>先輸入名字，才能開始。</p>
+      <p class="hint" id="hint-name" role="status" hidden>最多14字</p>
     </form>
   </div>
   <footer class="copy" data-copy></footer>
@@ -609,7 +611,6 @@ const RAW=[
 [64,'11/1','台北','《Crash, Boom Boom Love!》音樂劇','高胥崴','個人'],
 [65,'11/1','台北','《Crash, Boom Boom Love!》音樂劇(*10/24)','高胥崴','個人'],
 [66,'11/1','花蓮','穀動日不落 曬秋音樂祭','高有翔 吳昱廷 蔡承祐','團體'],
-[67,'11/2','非公開','阿涵婚禮👰🏻','蔡承祐','個人'],
 [68,'11/8','屏東','狂客音樂祭','','團體'],
 [69,'11/11','高雄','中山校慶 | 屬於我們的46Hz','吳昱廷','個人'],
 [70,'11/11','台中','中興校慶迎新 | 暫停營業','蔡承祐','個人'],
@@ -674,7 +675,7 @@ const $=(s,r=document)=>r.querySelector(s);
 const state={name:'',picked:new Set(),mem:'',eggs:{},grp:false};
 /* 彩蛋場次（9/20 ATLANTIX、12/20 FENDI）：不在行事曆、不計入場數；只有「全部只勾小分隊」時才會出現在彩蛋頁與小分隊全年場次圖。不標註成員。 */
 const EGG={id:900,m:9,d:20,d2:null,loc:'台北',title:'ATLANTIX五週年快閃 | 會後派對',cat:'小分隊',members:[],all:false,off:false,egg:true,nb:'五'};
-const EGG2={id:901,m:12,d:20,d2:null,loc:'台北',title:'FENDI 六歲 | 生日會',cat:'小分隊',members:[],all:false,off:false,egg:true,nb:'六'};
+const EGG2={id:901,m:12,d:20,d2:null,loc:'桃園',title:'FENDI 六歲 | 生日會',cat:'小分隊',members:[],all:false,off:false,egg:true,nb:'六'};
 const EGGS=[EGG,EGG2];
 const isOn=e=>e.egg?!!state.eggs[e.id]:state.picked.has(e.id);
 const KEY='unus2026-fan-v1';
@@ -1112,7 +1113,7 @@ function paintResultDom(maxW,maxH){
       if(e.matches('.eqr u i')){const pr=e.parentElement.getBoundingClientRect();w=pr.width*num(e.style.width)/100}
       box(cs,r.left,r.top,w,h,e);
       const clip=cs.overflowX==='hidden'||cs.overflow==='hidden';
-      if(clip){g.save();rrp(r.left,r.top,w,h,rad(cs,w,h));g.clip()}
+      if(clip){g.save();if(e.querySelector('.hero-disc')){const b0=num(cs.borderTopWidth),b1=num(cs.borderRightWidth),b2=num(cs.borderBottomWidth),b3=num(cs.borderLeftWidth);rrp(r.left+b3,r.top+b0,w-b1-b3,h-b0-b2,rad(cs,w,h)-b0)}else rrp(r.left,r.top,w,h,rad(cs,w,h));g.clip()}   /* 頂部大卡（含圓扇）：跟網頁一樣只裁到框的內緣，格子超出的部分被切掉，不蓋在黑框上 */
       [...e.childNodes].forEach(n=>{if(n.nodeType===1)el(n);else if(n.nodeType===3)textNode(n,e,cs)});
       const ps=getComputedStyle(e,'::after');
       if(ps.content&&ps.content!=='none'&&ps.content!=='normal'&&/repeating-linear-gradient/.test(ps.backgroundImage))stripes(ps.backgroundImage,r.left,r.top,r.width,r.height);
@@ -2153,6 +2154,20 @@ $('#save-sheet').addEventListener('click',ev=>{if(ev.target.id==='save-sheet')cl
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!$('#save-sheet').hidden)closeSheet()});
 $('#in-name').addEventListener('keydown',ev=>{if(ev.key==='Enter'&&!ev.isComposing){ev.preventDefault();startApp()}});
 $('#in-name').addEventListener('input',()=>{$('#err-name').hidden=true});
+/* 名字超過 14 個字時給提示（輸入框本身會擋住多的字，這裡負責告訴使用者） */
+(function(){
+  const el=$('#in-name'),hint=$('#hint-name');let tm=null,pre=0;
+  const warn=()=>{hint.hidden=false;clearTimeout(tm);tm=setTimeout(()=>{hint.hidden=true},3000)};
+  const room=()=>14-(el.value.length-(el.selectionEnd-el.selectionStart));
+  el.addEventListener('beforeinput',ev=>{
+    if(ev.isComposing||!(ev.inputType||'').startsWith('insert'))return;
+    const add=(ev.data!=null?ev.data:(ev.dataTransfer?ev.dataTransfer.getData('text'):'')||'').length;
+    if(add>room())warn();
+  });
+  el.addEventListener('compositionstart',()=>{pre=room()});
+  el.addEventListener('compositionend',ev=>{if((ev.data||'').length>pre)warn()});
+  el.addEventListener('input',()=>{if(el.value.length<14)hint.hidden=true});
+})();
 
 function spRun(b){
   if(reduce)return;
