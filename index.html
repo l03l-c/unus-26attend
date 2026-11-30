@@ -150,6 +150,7 @@ h1{margin:0;font:900 clamp(1.9rem,8.2vw,3rem)/1.18 var(--f-display);letter-spaci
 .mh p .sep{margin:0 .3em}
 .mh p b{color:var(--ink);font-size:1.3rem;font-weight:400}
 .evs{display:grid;gap:14px}
+.ev.secin{animation:secin .38s ease both}@keyframes secin{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 .ev{display:grid;grid-template-columns:62px minmax(0,1fr) 36px;gap:10px;align-items:center;width:100%;text-align:left;
   padding:12px 14px 12px 10px;background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:16px;cursor:pointer;
   box-shadow:0 4px 0 var(--ink);transition:transform .12s,box-shadow .12s,background .12s,color .12s;font:inherit}
@@ -466,7 +467,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
       <div class="bar">
         <div>
           <p class="hi">HI, <b id="egg-name"></b></p>
-          <h2 id="h-egg" class="sr" tabindex="-1">還有兩場</h2>
+          <h2 id="h-egg" class="sr" tabindex="-1">還有一場</h2>
         </div>
       </div>
     </div>
@@ -629,6 +630,7 @@ const RAW=[
 [92,'11/26','屏東','屏大校慶 | Re:Live音你而聚','蔡承祐','個人'],
 [83,'12/5','高雄','OPEN!夢想音樂節','','團體'],
 [84,'12/6','台北','TPVL臺北伊斯特主場賽後表演嘉賓','','團體'],
+[95,'12/10','台中','逢甲大學畢業講座 | 吐在巷口','高有翔','個人'],
 [85,'12/12','台北','草山FUN風音樂節','吳昱廷','個人'],
 [93,'12/12','桃園','《Crash, Boom Boom Love!》音樂劇','高胥崴','個人'],
 [86,'12/13','桃園','《Crash, Boom Boom Love!》音樂劇','高胥崴','個人'],
@@ -667,17 +669,21 @@ const EV=RAW.map(([id,ds,loc,title,mem,cat])=>{
 /* 行程頁不顯示、不可勾選，但仍保留在結果頁全年場次總圖上的場次（以名稱比對） */
 const NOLIST=new Set(['台積電尾牙']);
 let EVA,TOTAL,MON_TOTAL;
-function recount(){EVA=EV.filter(e=>!e.off);TOTAL=EVA.length;MON_TOTAL=Array.from({length:12},(_,i)=>EVA.filter(e=>e.m===i+1).length)}
-recount();
+function recount(){EVA=EV.filter(e=>!e.off&&(!e.sec||state.picked.has(e.id)));TOTAL=EVA.length;MON_TOTAL=Array.from({length:12},(_,i)=>EVA.filter(e=>e.m===i+1).length)}
 
 /* ---------- state ---------- */
 const $=(s,r=document)=>r.querySelector(s);
 const state={name:'',picked:new Set(),mem:'',eggs:{},grp:false};
-/* 彩蛋場次（9/20 ATLANTIX、12/20 FENDI）：不在行事曆、不計入場數；只有「全部只勾小分隊」時才會出現在彩蛋頁與小分隊全年場次圖。不標註成員。 */
+/* 彩蛋場次 9/20 ATLANTIX：不在行事曆、不計入場數；只有「全部只勾小分隊」時才會出現在彩蛋頁與小分隊全年場次圖。不標註成員。 */
 const EGG={id:900,m:9,d:20,d2:null,loc:'台北',title:'ATLANTIX五週年快閃 | 會後派對',cat:'小分隊',members:[],all:false,off:false,egg:true,nb:'五'};
-const EGG2={id:901,m:12,d:20,d2:null,loc:'桃園',title:'FENDI 六歲 | 生日會',cat:'小分隊',members:[],all:false,off:false,egg:true,nb:'六'};
-const EGGS=[EGG,EGG2];
+const EGGS=[EGG];
+/* 隱藏場次 12/20 FENDI（高有翔個人）：平常不出現；在行程頁對高有翔 12/10 個人場次連點 11 下（第 11 下），會在它下面展開並開放勾選；
+   勾選後才計入個人總場次、全年總場次與年度總表，取消勾選就再消失。 */
+const SEC={id:901,m:12,d:20,d2:null,loc:'桃園',title:'FENDI 六歲 | 生日會',cat:'個人',members:['高有翔'],all:false,off:false,sec:true,nb:'六',anchor:95};
+EV.push(SEC);EV.sort((x,y)=>x.m-y.m||x.d-y.d||x.id-y.id);
+let _secOpen=false,_secTap={n:0,t:0},_secFresh=false;
 const isOn=e=>e.egg?!!state.eggs[e.id]:state.picked.has(e.id);
+recount();
 const KEY='unus2026-fan-v1';
 /* 不保留任何資料：每次打開網址都從歡迎頁重新開始，名字與勾選都只存在這一次的畫面裡。舊版留下的紀錄也一併清掉。 */
 function load(){try{localStorage.removeItem(KEY)}catch(_){}}
@@ -710,7 +716,8 @@ function memberNote(e){
 }
 function renderList(){
   const list=$('#list');list.textContent='';
-  const vis=EV.filter(e=>visible(e)&&!NOLIST.has(e.title));
+  const vis=EV.filter(e=>!e.sec&&visible(e)&&!NOLIST.has(e.title));
+  if(_secOpen&&visible(SEC)){const ai=vis.findIndex(e=>e.id===SEC.anchor);if(ai>=0)vis.splice(ai+1,0,SEC)}
   const months=new Map();
   vis.forEach(e=>{if(!months.has(e.m))months.set(e.m,[]);months.get(e.m).push(e)});
   if(!vis.length){list.appendChild(el('p','empty','這個條件下沒有行程。可以放寬上面的篩選。'))}
@@ -719,22 +726,24 @@ function renderList(){
     const h=el('header','mh');
     const h3=el('h3');h3.appendChild(monNode(m));
     const p=el('p');
-    const c=el('b',null,String(arr.filter(e=>!e.off).length));const pk=el('b',null,String(arr.filter(e=>state.picked.has(e.id)).length));pk.className='mp';pk.dataset.m=m;
+    const c=el('b',null,String(arr.filter(e=>!e.off&&(!e.sec||state.picked.has(e.id))).length));const pk=el('b',null,String(arr.filter(e=>state.picked.has(e.id)).length));pk.className='mp';pk.dataset.m=m;
     p.append('共 ',c,' 場',el('span','sep','．'),'參加 ',pk,' 場');
     h.append(h3,p);sec.appendChild(h);
     const evs=el('div','evs');
     arr.forEach(e=>evs.appendChild(evButton(e)));
     sec.appendChild(evs);list.appendChild(sec);
   });
+  _secFresh=false;
 }
 function evButton(e){
   const b=document.createElement('button');b.type='button';b.className='ev'+(e.id===41?' sp':'');b.dataset.id=e.id;
+  if(e.sec&&_secFresh&&!reduce)b.classList.add('secin');
   b.setAttribute('aria-pressed',isOn(e));
   if(e.off){b.setAttribute('aria-disabled','true');b.tabIndex=-1;b.classList.add('off')}
   const dt=el('span','ev-date'+(e.d2?' range':''));dt.appendChild(el('b',null,e.d2?e.d+'–'+e.d2:String(e.d)));
   dt.appendChild(el('i',null,e.loc));
   const main=el('span','ev-main');
-  if(e.egg){const t=el('span','ev-title');const i=e.title.indexOf(e.nb||'五');t.append(e.title.slice(0,i),el('span','nb',e.title.slice(i)));main.appendChild(t)}
+  if(e.egg||e.nb){const t=el('span','ev-title');const i=e.title.indexOf(e.nb||'五');t.append(e.title.slice(0,i),el('span','nb',e.title.slice(i)));main.appendChild(t)}
   else main.appendChild(el('span','ev-title',e.title));
   const meta=el('span','meta');
   meta.appendChild(sig(e.members));
@@ -818,8 +827,8 @@ function soloSubjects(){
   const out=[];
   SOLO_ORDER.forEach(k=>{
     if(!keys.has(k))return;
-    let evs=k==='ak'?EV.filter(e=>e.cat==='小分隊'):EV.filter(e=>e.cat==='個人'&&e.members.includes(k));
-    /* 彩蛋：只有「全部只勾小分隊」才把彩蛋場次算進小分隊（不論有沒有勾，總數都含這兩場彩蛋） */
+    let evs=k==='ak'?EV.filter(e=>e.cat==='小分隊'&&(!e.sec||state.picked.has(e.id))):EV.filter(e=>e.cat==='個人'&&e.members.includes(k)&&(!e.sec||state.picked.has(e.id)));
+    /* 彩蛋：只有「全部只勾小分隊」才把 9/20 彩蛋場次算進小分隊（不論有沒有勾，總數都含這一場彩蛋） */
     if(k==='ak'&&keys.size===1)evs=evs.concat(EGGS).sort((a,b)=>a.m-b.m||a.d-b.d||a.id-b.id);
     out.push({key:k,kind:k==='ak'?'ak':'p',member:k==='ak'?null:k,title:'AK嘻哈小分隊',tag:SOLO_TAG[k],evs,total:evs.filter(e=>!e.off).length,n:evs.filter(e=>isOn(e)).length});
   });
@@ -1241,14 +1250,14 @@ function itemMetrics(g,it,colW,p){
 }
 function drawItem(g,it,x,y,colW,p,draw){
   const fs=Math.round(p*.4966*_tz),ch=Math.round(p*.607*_tz),tf=Math.round(p*.52*_tz);   /* 字比舊版放大 _tz 倍（行距不變） */
-  const anyOn=it.evs.some(e=>isOn(e)),allOff=it.evs.every(e=>e.off);
+  const gh=!!it.ghost,anyOn=!gh&&it.evs.some(e=>isOn(e)),allOff=gh||it.evs.every(e=>e.off);   /* ghost：隱藏場次 FENDI 在個人全年場次圖上比照「非公開、未選取」的虛線灰字樣式（場次數照常計算） */
   const col=anyOn?'#0D0E12':(allOff?'#B3B7C1':'#8A8E99');
   const title=it.title.normalize('NFKC');
   if(it.evs.length===1){
     const e=it.evs[0],txt=dateTxt(e),cw=chipW(g,txt,fs);
     const pips=(it.pips&&!e.all)?e.members.length*13-3:0;
     if(draw){
-      drawChip(g,x,y+(p-ch)/2,cw,ch,txt,fs,isOn(e),e.off);
+      drawChip(g,x,y+(p-ch)/2,cw,ch,txt,fs,isOn(e)&&!gh,e.off||gh);
       const mw=colW-cw-12-(pips?pips+10:0);
       if(/U:NFOLD/.test(title)){drawMixed(g,title,tf,mw,Math.round(tf*.62),x+cw+12,y+p/2+tf*.36,col)}else{const t=fitTitle(g,title,tf,mw,Math.round(tf*.74));g.fillStyle=col;g.textAlign='left';mixDraw(g,t,_tf,x+cw+12,y+p/2+tf*.36);}
       if(pips){let px=x+colW-pips;e.members.forEach(n=>{g.fillStyle=COL[n];g.fillRect(px,y+p/2-6,10,12);px+=13})}
@@ -1262,7 +1271,7 @@ function drawItem(g,it,x,y,colW,p,draw){
     let cx=x,cy=y;
     it.evs.forEach(e=>{const txt=dateTxt(e),cw=chipW(g,txt,fs);
       if(cx+cw>x+colW&&cx>x){cx=x;cy+=L}
-      drawChip(g,cx,cy+(L-ch)/2,cw,ch,txt,fs,isOn(e),e.off);cx+=cw+8});
+      drawChip(g,cx,cy+(L-ch)/2,cw,ch,txt,fs,isOn(e)&&!gh,e.off||gh);cx+=cw+8});
     const t=fitTitle(g,title,tf,colW,Math.round(tf*.74));g.fillStyle=col;g.textAlign='left';mixDraw(g,t,_tf,x,y+mt.lines*L+p*.74);
   }
   return mt.h;
@@ -1429,7 +1438,7 @@ function paintYear(g,draw,st,img,p,H=YH,solo=null,dy=0){
     if(draw)run(true);
     return end;
   }
-  const mainEv=EV.filter(e=>e.cat!=='個人');
+  const mainEv=EV.filter(e=>e.cat!=='個人'&&(!e.sec||state.picked.has(e.id)));
   const mainOn=mainEv.filter(e=>isOn(e)).length,mainTot=mainEv.filter(e=>!e.off).length;
   const mi=yearItems(mainEv,false);mi.forEach(it=>it.pips=true);
   let y;
@@ -1457,7 +1466,7 @@ function paintYear(g,draw,st,img,p,H=YH,solo=null,dy=0){
   }
   /* 個人：有勾選該成員個人場次才顯示 */
   MEM.forEach(n=>{
-    const pe=EV.filter(e=>e.cat==='個人'&&e.members.includes(n));
+    const pe=EV.filter(e=>e.cat==='個人'&&e.members.includes(n)&&(!e.sec||state.picked.has(e.id)));
     /* 隱藏頁（全年總場次圖）：高有翔沒有個人場次，但要留一個只有英文名＋黃色分隔線的空區塊，排在高胥崴後面 */
     if(_half&&n==='高有翔'&&!pe.length){
       y+=6;y+=sectionHead(g,y,p,draw,{name:EN_NAME[n],latin:true,color:COL[n],right:''})+Math.round(p*.5);
@@ -1466,7 +1475,7 @@ function paintYear(g,draw,st,img,p,H=YH,solo=null,dy=0){
     if(!pe.some(e=>!e.off&&isOn(e)))return;
     const on=pe.filter(e=>isOn(e)).length,tot=pe.filter(e=>!e.off).length;
     y+=6;y+=sectionHead(g,y,p,draw,{name:EN_NAME[n]||n,latin:!!EN_NAME[n],color:COL[n],right:_half?'共 '+tot+' 場':on+' / '+tot+' 場'});
-    y=drawSection(g,yearItems(pe,true),y,p,draw)+Math.round(p*.5);
+    y=drawSection(g,yearItems(pe,true).map(it=>{if(it.evs.every(e=>e.sec))it.ghost=true;return it}),y,p,draw)+Math.round(p*.5);
   });
   return y;
 }
@@ -1779,7 +1788,7 @@ const downloadYear=()=>{
 /* 暫時把「全部場次都到場」「名字＝LYNN1031」套進 state 畫一張圖，畫完立刻還原，不影響使用者自己的選擇 */
 async function buildAllYear(){
   const sv={picked:state.picked,name:state.name,eggs:state.eggs,mem:state.mem};
-  state.picked=new Set(EV.filter(e=>!e.off).map(e=>e.id));state.name='LYNN1031';state.eggs={};_half=true;
+  state.picked=new Set(EV.filter(e=>!e.off&&!e.sec).map(e=>e.id));state.name='LYNN1031';state.eggs={};_half=true;
   try{return await drawYear()}
   finally{_half=false;state.picked=sv.picked;state.name=sv.name;state.eggs=sv.eggs;state.mem=sv.mem}
 }
@@ -2201,6 +2210,10 @@ function setHid(e,unlock){
 $('#list').addEventListener('click',ev=>{
   const b=ev.target.closest('.ev');if(!b)return;
   const id=Number(b.dataset.id);
+  if(id===SEC.id){   /* 隱藏場次：勾選／取消；取消後就收起來 */
+    if(state.picked.has(id)){state.picked.delete(id);_secOpen=false}else state.picked.add(id);
+    recount();renderList();updateCounters();return;
+  }
   const he=EV.find(x=>x.id===id&&x.hid);
   if(_offTap.id!==id)_offTap={id:0,n:0,t:0};
   if(he){
@@ -2213,6 +2226,8 @@ $('#list').addEventListener('click',ev=>{
   if(state.picked.has(id))state.picked.delete(id);else state.picked.add(id);
   b.setAttribute('aria-pressed',state.picked.has(id));
   if(b.classList.contains('sp')&&state.picked.has(id))spRun(b);
+  if(id===SEC.anchor&&!_secOpen){const now=Date.now();_secTap=(now-_secTap.t<700)?{n:_secTap.n+1,t:now}:{n:1,t:now};if(_secTap.n>=11){_secTap={n:0,t:0};_secOpen=true;_secFresh=true;renderList()}}
+  else if(id!==SEC.anchor)_secTap={n:0,t:0};
   updateCounters();
 });
 (function(){
@@ -2265,7 +2280,7 @@ $('#btn-dl-all').addEventListener('click',()=>saveCanvases([{c:window._allYear,f
 $('#btn-reset').addEventListener('click',()=>{
   $('#toast').textContent='';
   state.picked.clear();state.eggs={};state.name='';state.mem='';state.grp=false;$('#meter').classList.remove('grp');
-  EV.forEach(e=>{if(e.hid)e.off=true});recount();
+  EV.forEach(e=>{if(e.hid)e.off=true});_secOpen=false;_secTap={n:0,t:0};recount();
   $('#in-name').value='';
   document.querySelectorAll('#row-mem .tab').forEach((x,i)=>x.setAttribute('aria-pressed',i===0));
   window._card=null;window._cardOn=false;window._year=null;window._years=[];window._yearTags=[];show('s-welcome');
