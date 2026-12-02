@@ -1238,8 +1238,8 @@ function yearItems(list,merge){
   if(!merge)return list.map(e=>({title:e.title,evs:[e]}));
   /* 同活動且同城市合併成一列；同活動不同城市另開一列，並在標題後標城市 */
   const m=new Map();list.forEach(e=>{const k=baseTitle(e)+'|'+e.loc+'|'+e.m;if(!m.has(k))m.set(k,{title:baseTitle(e),loc:e.loc,evs:[]});m.get(k).evs.push(e)});
-  const items=[...m.values()],cnt={};items.forEach(it=>cnt[it.title]=(cnt[it.title]||0)+1);
-  items.forEach(it=>{if(cnt[it.title]>1)it.title=it.title+'・'+it.loc});
+  const items=[...m.values()],cnt={};items.forEach(it=>{(cnt[it.title]=cnt[it.title]||new Set()).add(it.loc)});   /* 同名活動「城市不同」才在標題後標城市；同城市（不同日期）不加 */
+  items.forEach(it=>{if(cnt[it.title].size>1)it.title=it.title+'・'+it.loc});
   return items;
 }
 function itemMetrics(g,it,colW,p){
