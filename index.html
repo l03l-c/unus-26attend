@@ -628,6 +628,7 @@ const RAW=[
 [81,'11/22','台南','虎頭埤水與綠 玩埤派對','','團體'],
 [82,'11/25','嘉義','崇仁醫專迎新 | 崇拾星光·青春綻放','蔡承祐','個人'],
 [92,'11/26','屏東','屏大校慶 | Re:Live音你而聚','蔡承祐','個人'],
+[96,'12/1','桃園','2027桃園跨年記者會','','團體'],
 [83,'12/5','高雄','OPEN!夢想音樂節','','團體'],
 [84,'12/6','台北','TPVL臺北伊斯特主場賽後表演嘉賓','','團體'],
 [95,'12/10','台中','逢甲大學畢業講座 | 吐在巷口','高有翔','個人'],
@@ -638,8 +639,8 @@ const RAW=[
 [94,'12/19','台中','SuperHouse Nightclub','吳昱廷','個人'],
 [88,'12/20','台中','《Crash, Boom Boom Love!》音樂劇','高胥崴','個人'],
 [91,'12/23','台中','中科大 | 聖誕宿夜不打烊','','團體'],
-[89,'12/31','桃園','-','','團體'],
-[90,'12/31','嘉義','-','','團體']
+[89,'12/31','桃園','2027桃園跨年晚會 | SMART ON: 啟航未來','','團體'],
+[90,'12/31','嘉義','迎接2027 嘉義市跨年晚會','','團體']
 ];
 
 const YEAR=2026;
@@ -1276,12 +1277,14 @@ function drawItem(g,it,x,y,colW,p,draw){
   }
   return mt.h;
 }
-function drawSection(g,items,y,p,draw){
+function drawSection(g,items,y,p,draw,forceK){
   const hs=items.map(it=>itemMetrics(g,it,YCW,p).h),tot=hs.reduce((a,b)=>a+b,0);
   let k=0,acc=0,bestK=0,bestV=1e9;
   for(k=0;k<=items.length;k++){const l=hs.slice(0,k).reduce((a,b)=>a+b,0);const v=Math.max(l,tot-l);if(v<bestV){bestV=v;bestK=k}}
   /* 場次為奇數時，多出來的那一場固定放左邊 */
   if(items.length%2===1){bestK=(items.length+1)/2;const l=hs.slice(0,bestK).reduce((a,b)=>a+b,0);bestV=Math.max(l,tot-l)}
+  /* 指定分欄（隱藏頁蔡承祐：11 月整月放右欄） */
+  if(forceK!=null){bestK=forceK;const l=hs.slice(0,bestK).reduce((a,b)=>a+b,0);bestV=Math.max(l,tot-l)}
   [[0,bestK,YM],[bestK,items.length,YM+YCW+YGAP]].forEach(([a,b,x])=>{
     let cy=y;for(let i=a;i<b;i++){cy+=drawItem(g,items[i],x,cy,YCW,p,draw)}
   });
@@ -1432,7 +1435,9 @@ function paintYear(g,draw,st,img,p,H=YH,solo=null,dy=0){
     const run=d=>{
       let y=yearHead(g,st,d,solo)+33;
       y+=sectionHead(g,y,p,d,{name:'',latin:false,color:solo.kind==='ak'?'#FF8C1E':COL[solo.member],right:on+' / '+solo.total+' 場'});
-      return drawSection(g,yearItems(solo.evs,false),y,p,d)+Math.round(p*.5);
+      const si=yearItems(solo.evs,false);
+      let fk=null;if(solo.kind!=='ak'&&solo.member==='蔡承祐'){const i=si.findIndex(it=>it.evs[0].m===11);if(i>0)fk=i}   /* 蔡承祐：11 月的場次全部放右欄 */
+      return drawSection(g,si,y,p,d,fk)+Math.round(p*.5);
     };
     const end=run(false);
     if(draw)run(true);
@@ -1475,7 +1480,9 @@ function paintYear(g,draw,st,img,p,H=YH,solo=null,dy=0){
     if(!pe.some(e=>!e.off&&isOn(e)))return;
     const on=pe.filter(e=>isOn(e)).length,tot=pe.filter(e=>!e.off).length;
     y+=6;y+=sectionHead(g,y,p,draw,{name:EN_NAME[n]||n,latin:!!EN_NAME[n],color:COL[n],right:_half?'共 '+tot+' 場':on+' / '+tot+' 場'});
-    y=drawSection(g,yearItems(pe,true).map(it=>{if(it.evs.every(e=>e.sec))it.ghost=true;return it}),y,p,draw)+Math.round(p*.5);
+    const sit=yearItems(pe,true).map(it=>{if(it.evs.every(e=>e.sec))it.ghost=true;return it});
+    let fk=null;if(n==='蔡承祐'){const i=sit.findIndex(it=>it.evs[0].m===11);if(i>0)fk=i}   /* 蔡承祐：11 月的場次全部放右欄（隱藏頁、個人結果頁都一樣） */
+    y=drawSection(g,sit,y,p,draw,fk)+Math.round(p*.5);
   });
   return y;
 }
