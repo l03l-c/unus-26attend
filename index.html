@@ -635,6 +635,7 @@ const RAW=[
 [85,'12/12','台北','草山FUN風音樂節','吳昱廷','個人'],
 [93,'12/12','桃園','《Crash, Boom Boom Love!》音樂劇','高胥崴','個人'],
 [86,'12/13','桃園','《Crash, Boom Boom Love!》音樂劇','高胥崴','個人'],
+[97,'12/16','高雄','輔英科大 | 星光祭．微光冬夜','蔡承祐','個人'],
 [87,'12/19','台中','《Crash, Boom Boom Love!》音樂劇','高胥崴','個人'],
 [94,'12/19','台中','SuperHouse Nightclub','吳昱廷','個人'],
 [88,'12/20','台中','《Crash, Boom Boom Love!》音樂劇','高胥崴','個人'],
@@ -1436,7 +1437,7 @@ function paintYear(g,draw,st,img,p,H=YH,solo=null,dy=0){
       let y=yearHead(g,st,d,solo)+33;
       y+=sectionHead(g,y,p,d,{name:'',latin:false,color:solo.kind==='ak'?'#FF8C1E':COL[solo.member],right:on+' / '+solo.total+' 場'});
       const si=yearItems(solo.evs,false);
-      let fk=null;if(solo.kind!=='ak'&&solo.member==='蔡承祐'){const i=si.findIndex(it=>it.evs[0].m===11);if(i>0)fk=i}   /* 蔡承祐：11 月的場次全部放右欄 */
+      let fk=null;   /* 專一版：左右平均（蔡承祐 11 月不再強制放右欄） */
       return drawSection(g,si,y,p,d,fk)+Math.round(p*.5);
     };
     const end=run(false);
@@ -1481,7 +1482,7 @@ function paintYear(g,draw,st,img,p,H=YH,solo=null,dy=0){
     const on=pe.filter(e=>isOn(e)).length,tot=pe.filter(e=>!e.off).length;
     y+=6;y+=sectionHead(g,y,p,draw,{name:EN_NAME[n]||n,latin:!!EN_NAME[n],color:COL[n],right:_half?'共 '+tot+' 場':on+' / '+tot+' 場'});
     const sit=yearItems(pe,true).map(it=>{if(it.evs.every(e=>e.sec))it.ghost=true;return it});
-    let fk=null;if(n==='蔡承祐'){const i=sit.findIndex(it=>it.evs[0].m===11);if(i>0)fk=i}   /* 蔡承祐：11 月的場次全部放右欄（隱藏頁、個人結果頁都一樣） */
+    let fk=null;   /* 蔡承祐：左右平均（隱藏頁、個人結果頁、專一版都一樣） */
     y=drawSection(g,sit,y,p,draw,fk)+Math.round(p*.5);
   });
   return y;
