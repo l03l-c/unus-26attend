@@ -1,0 +1,74 @@
+name: swap-to-closed-page
+
+# 把首頁 index.html 換成關閉頁 unus-2026-closed.html。
+# GitHub 的排程只認 UTC:2027-01-03 16:01 UTC = 台灣時間 2027-01-04 00:01。
+# 排程可能延遲數分鐘到一小時;後面三個時間是備援,已經換過就不會重複動作。
+on:
+  schedule:
+    - cron: '1 16 3 1 *'
+    - cron: '31 16 3 1 *'
+    - cron: '1 17 3 1 *'
+    - cron: '1 20 3 1 *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: '勾選 = 不管日期立刻執行(測試用)'
+        type: boolean
+        default: false
+      dry_run:
+        description: '勾選 = 只演練,不推送、不建立 release'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: swap-closed
+  cancel-in-progress: false
+
+jobs:
+  swap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 檢查時間
+        id: gate
+        run: |
+          NOW=$(TZ=Asia/Taipei date +%Y%m%d%H%M)
+          echo "台北時間現在是 $NOW"
+          if [ "${{ inputs.force }}" = "true" ]; then
+            echo "手動強制執行"
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          elif [ "$NOW" -ge 202701040001 ] && [ "$NOW" -le 202701042359 ]; then
+            echo "在換頁時間內"
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "不在 2027-01-04 當天的換頁時間內,不動作"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 換上關閉頁
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          test -f unus-2026-closed.html || { echo "找不到 unus-2026-closed.html"; exit 1; }
+          if cmp -s unus-2026-closed.html index.html; then
+            echo "index.html 已經是關閉頁,不重複動作"
+            exit 0
+          fi
+          cp unus-2026-closed.html index.html
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "v1_0104: 換上關閉頁"
+          git log -1 --stat
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "演練模式:不推送、不建立 release"
+            exit 0
+          fi
+          git push
+          gh release view v1_0104 >/dev/null 2>&1 || gh release create v1_0104 --title v1_0104 --notes "網站已關閉,換上關閉頁"
